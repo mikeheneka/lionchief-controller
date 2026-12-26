@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LionChief</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:16px;max-width:480px}
+h1{font-size:20px;margin:0 0 4px}#st{font-size:13px;color:#999;margin-bottom:16px}
+.row{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap;align-items:center}
+button{flex:1;padding:16px 8px;font-size:16px;border:0;border-radius:10px;background:#333;color:#eee;touch-action:manipulation}
+button.on{background:#c62}button.stop{background:#a22}
+input[type=range]{flex:1;height:40px}label{width:90px;font-size:14px;color:#aaa}
+#spd{font-size:40px;text-align:center;font-variant-numeric:tabular-nums}
+pre{font-size:11px;color:#8a8;white-space:pre-wrap}
+</style></head><body>
+<h1>LionChief</h1><div id="st">connecting…</div>
+<div id="spd">0</div>
+<div class="row"><input id="speed" type="range" min="0" max="31" value="0"></div>
+<div class="row">
+ <button id="rev">◀ Rev</button><button class="stop" id="stopb">STOP</button><button id="fwd" class="on">Fwd ▶</button>
+</div>
+<div class="row"><button id="horn">Horn (hold)</button><button id="bell">Bell</button></div>
+<div class="row"><button id="lights" class="on">Lights</button><button id="smoke">Smoke</button></div>
+<div class="row"><button data-ann="1">Ann 1</button><button data-ann="2">Ann 2</button><button data-ann="3">Ann 3</button><button data-ann="4">Ann 4</button></div>
+<div class="row"><label>Master vol</label><input type="range" min="0" max="7" value="5" data-cmd="master_vol"></div>
+<div class="row"><label>Engine vol</label><input type="range" min="0" max="7" value="5" data-cmd="engine_vol"></div>
+<div class="row"><label>Horn vol</label><input type="range" min="0" max="7" value="5" data-cmd="horn_vol"></div>
+<div class="row"><label>Bell vol</label><input type="range" min="0" max="7" value="5" data-cmd="bell_vol"></div>
+<div class="row"><label>Speech vol</label><input type="range" min="0" max="7" value="5" data-cmd="speech_vol"></div>
+<div class="row"><label>Horn pitch</label><input type="range" min="-2" max="2" value="0" data-cmd="horn_pitch"></div>
+<div class="row"><label>Bell pitch</label><input type="range" min="-2" max="2" value="0" data-cmd="bell_pitch"></div>
+<pre id="log"></pre>
+<script>
+const $=id=>document.getElementById(id);
+async function cmd(c,v){try{await fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd:c,value:v})})}catch(e){}}
+let t;$('speed').oninput=e=>{$('spd').textContent=e.target.value;clearTimeout(t);t=setTimeout(()=>cmd('speed',+e.target.value),60)};
+$('stopb').onclick=()=>{$('speed').value=0;$('spd').textContent=0;cmd('speed',0)};
+function dir(d){$('speed').value=0;$('spd').textContent=0;cmd('speed',0).then(()=>cmd('direction',d));$('fwd').classList.toggle('on',d=='fwd');$('rev').classList.toggle('on',d=='rev')}
+$('fwd').onclick=()=>dir('fwd');$('rev').onclick=()=>dir('rev');
+const h=$('horn');['pointerdown'].forEach(e=>h.addEventListener(e,()=>{h.classList.add('on');cmd('horn',1)}));
+['pointerup','pointerleave','pointercancel'].forEach(e=>h.addEventListener(e,()=>{if(h.classList.contains('on')){h.classList.remove('on');cmd('horn',0)}}));
+for(const id of ['bell','lights','smoke']){$(id).onclick=()=>{const on=$(id).classList.toggle('on');cmd(id,on?1:0)}}
+document.querySelectorAll('[data-ann]').forEach(b=>b.onclick=()=>cmd('announce',+b.dataset.ann));
+document.querySelectorAll('[data-cmd]').forEach(r=>r.onchange=()=>cmd(r.dataset.cmd,+r.value));
+async function poll(){try{const s=await (await fetch('/state')).json();$('st').textContent=s.connected?'● connected':'○ searching for train…';$('st').style.color=s.connected?'#6c6':'#c66';
+$('log').textContent=s.notifications.map(([t,h])=>new Date(t*1000).toLocaleTimeString()+'  '+h).join('\n')}catch(e){$('st').textContent='server offline'}setTimeout(poll,1000)}poll();
+</script></body></html>
