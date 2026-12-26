@@ -4,7 +4,7 @@
     python server.py --address ADDR   connect to a specific loco
     python server.py --scan           list nearby LionChief locos and exit
 """
-import argparse, asyncio, time, pathlib
+import argparse, asyncio, signal, time, pathlib
 from aiohttp import web
 from bleak import BleakClient, BleakScanner
 
@@ -128,7 +128,25 @@ async def main():
     await runner.setup()
     await web.TCPSite(runner, args.host, args.port).start()
     print(f"control page: http://{args.host}:{args.port}/", flush=True)
-    await ble_loop()
+
+    # Disconnect cleanly on Ctrl-C or kill. Otherwise the OS can keep the loco
+    # connected after we exit, it stops advertising, and the next run can't find it.
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except NotImplementedError:  # Windows: Ctrl-C still raises KeyboardInterrupt
+            pass
+    ble = asyncio.create_task(ble_loop())
+    try:
+        await stop.wait()
+    finally:
+        ble.cancel()
+        if client and client.is_connected:
+            await client.disconnect()
+            print("disconnected from loco", flush=True)
+        await runner.cleanup()
 
 
 if __name__ == "__main__":
