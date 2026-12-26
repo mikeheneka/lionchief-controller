@@ -42,3 +42,11 @@ The loco accepts most well-formed packets even when they do nothing, so a succes
 The loco mostly sends nothing back; we once saw `00 81 02 0f 01 04 cc 0d` repeated around volume and horn commands.
 
 Built with help from community reverse-engineering of the LionChief protocol.
+
+## Contributing
+
+Have a LionChief loco? Issues and pull requests are welcome, especially for the unverified commands and the unmapped sound channels in the table above. Say which loco model you tested.
+
+Not affiliated with or endorsed by Lionel. LionChief is a trademark of Lionel LLC.
+
+MIT licensed.
